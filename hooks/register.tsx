@@ -107,20 +107,22 @@ export const register: Register = on => {
     const meter = (key: string, label: string, m: Meter | null, sub: string) => {
       const pct = m === null ? 0 : Math.max(0, Math.min(100, Math.round(m.percent)))
       const fill = pct >= 90 ? 'error' : pct >= 75 ? 'warning' : 'success'
+      const parts = [label, m === null ? '–' : `${pct}%`, m === null ? 'no reading yet' : sub].filter(Boolean)
+      // One line per meter: the label itself is the bar, its background filling up.
       return (
-        <Box key={key} flexDirection="column" flexGrow={1} gap="xs" minWidth={0}>
-          <Text dimColor>{label}</Text>
-          <Box gap="sm" alignItems="center">
-            <Box
-              flexGrow={1}
-              height={isTerminal ? 1 : 0.3}
-              backgroundColor={isTerminal ? 'userMessageBackground' : 'promptBorder'}
-            >
-              {pct > 0 ? <Box width={`${pct}%`} height="100%" backgroundColor={fill} /> : null}
-            </Box>
-            <Text weight="bold">{m === null ? '–' : `${pct}%`}</Text>
-          </Box>
-          <Text dimColor>{m === null ? 'no reading yet' : sub}</Text>
+        <Box
+          key={key}
+          position="relative"
+          flexGrow={1}
+          minWidth={0}
+          overflow="hidden"
+          paddingX={1}
+          backgroundColor={isTerminal ? 'userMessageBackground' : 'promptBorder'}
+        >
+          {pct > 0 ? (
+            <Box position="absolute" top={0} left={0} bottom={0} width={`${pct}%`} backgroundColor={fill} />
+          ) : null}
+          <Text wrap="truncate-end">{parts.join(' · ')}</Text>
         </Box>
       )
     }
@@ -133,7 +135,7 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" gap="xs">
-        <Box gap="lg">
+        <Box gap="sm">
           {meter('context', 'Context', ctx, ctxSub)}
           {meter('five', '5-hour limit', u?.fiveHour ?? null, formatReset(u?.fiveHour?.resetsAt, now))}
           {meter('week', 'Weekly limit', u?.weekly ?? null, formatReset(u?.weekly?.resetsAt, now))}
