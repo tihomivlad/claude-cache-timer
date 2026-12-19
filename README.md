@@ -1,12 +1,20 @@
 # cache-timer
 
-A tiny Claude Code mod that shows how long until your session's prompt cache expires.
+A tiny Claude Code mod that shows how long until your session's prompt cache expires, plus your context and plan usage at a glance.
 
 Claude Code keeps a cache of your conversation so each new message is cheaper to process. That cache expires after **1 hour without activity**. After that, your next message re-processes the whole conversation at full price. The app doesn't show this, so this mod adds one line above the message box:
 
 - **Cache: 42 min left**: counts down once a minute after each reply, amber in the last 10 minutes
 - **Cache: in use**: while Claude is working
 - **Cache expired: your next message re-reads the whole conversation**: once the hour is up
+
+Above that line it draws three usage meters, each a bar with a percentage:
+
+- **Context**: how full the conversation's context window is, e.g. `97k of 1M tokens`
+- **5-hour limit**: your plan's 5-hour usage window, with `resets in 1h 44m`
+- **Weekly limit**: your plan's weekly usage window, with `resets Oct 26`
+
+Bars turn amber at 75% and red at 90%. The 5-hour and weekly meters appear on a Claude subscription; elsewhere they read "no reading yet".
 
 ## Install
 
@@ -28,8 +36,9 @@ In the Claude desktop app, where `/plugin` does not run: click **+** next to the
 
 ## Good to know
 
-- **It's an estimate.** It counts from when Claude's last reply finished, which is when the cache was last refreshed. It doesn't read anything from Anthropic's servers.
+- **The cache timer is an estimate.** It counts from when Claude's last reply finished, which is when the cache was last refreshed.
+- **The usage meters come from Claude Code itself**: the same figures the status line and `/context` use, updated after each reply.
 - **It assumes the 1-hour cache.** If your account is in usage overage, the cache drops to 5 minutes and the timer will be too generous.
-- **It's harmless.** It reads the clock and draws one line of text: no file access, no network, no commands.
+- **It's harmless.** It reads the clock and Claude Code's own usage figures and draws them: no file access, no network, no commands.
 
 Provided as-is, under the MIT license.

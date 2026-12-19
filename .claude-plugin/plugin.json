@@ -1,6 +1,6 @@
 {
   "name": "cache-timer",
-  "version": "0.1.0",
-  "description": "Shows how long until this session's 1-hour prompt cache expires, counted from the last turn.",
+  "version": "0.2.0",
+  "description": "Shows how long until this session's 1-hour prompt cache expires, plus context, 5-hour and weekly usage meters.",
   "types": "./types/index.d.ts"
 }
