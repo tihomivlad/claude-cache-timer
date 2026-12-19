@@ -8,7 +8,7 @@ Claude Code keeps a cache of your conversation so each new message is cheaper to
 - **Cache: in use**: while Claude is working
 - **Cache expired: your next message re-reads the whole conversation**: once the hour is up
 
-Above that line it draws three usage meters, each a bar with a percentage:
+Above that line it draws three usage meters on one row, each a single line whose background fills up as it is used:
 
 - **Context**: how full the conversation's context window is, e.g. `97k of 1M tokens`
 - **5-hour limit**: your plan's 5-hour usage window, with `resets in 1h 44m`
