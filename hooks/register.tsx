@@ -106,7 +106,7 @@ export const register: Register = on => {
 
     const meter = (key: string, label: string, m: Meter | null, sub: string) => {
       const pct = m === null ? 0 : Math.max(0, Math.min(100, Math.round(m.percent)))
-      const fill = pct >= 90 ? 'error' : pct >= 75 ? 'warning' : 'success'
+      const fill = pct >= 90 ? 'bg-danger' : pct >= 75 ? 'bg-warning' : 'bg-success'
       const parts = [label, m === null ? '–' : `${pct}%`, m === null ? 'no reading yet' : sub].filter(Boolean)
       // One line per meter: the label itself is the bar, its background filling up.
       return (
@@ -117,7 +117,7 @@ export const register: Register = on => {
           minWidth={0}
           overflow="hidden"
           paddingX={1}
-          backgroundColor={isTerminal ? 'userMessageBackground' : 'promptBorder'}
+          backgroundColor={isTerminal ? 'userMessageBackground' : 'surface-2'}
         >
           {pct > 0 ? (
             <Box position="absolute" top={0} left={0} bottom={0} width={`${pct}%`} backgroundColor={fill} />
