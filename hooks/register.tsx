@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Register, SessionContextUsage, SessionRateLimit } from 'claude-code'
+import type { EngineInterface, ModelUsage, Register, SessionContextUsage, SessionRateLimit } from 'claude-code'
 
 import type { Meter, UsageSnapshot } from '../types'
 
@@ -51,34 +51,81 @@ export function formatReset(resetsAt: string | undefined, now: number): string {
   return `resets ${MONTHS[d.getMonth()]} ${d.getDate()}`
 }
 
-export function snapshot(context: SessionContextUsage, limits: SessionRateLimit[]): UsageSnapshot {
+/** What the conversation holds after a reply: the whole input, cached or not, plus the reply itself. */
+export function tokensInUse(u: ModelUsage): number {
+  return u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens + u.output_tokens
+}
+
+/**
+ * How many tokens fit before the conversation is compacted. This is often far
+ * below the model's own window: a 1M model can auto-compact at 367k.
+ */
+export function contextLimit(context: SessionContextUsage): Pick<Meter, 'window' | 'isAutoCompact'> {
+  const b = context.breakdown
+  if (b?.isAutoCompactEnabled && b.autoCompactThreshold) return { window: b.autoCompactThreshold, isAutoCompact: true }
+  return { window: b?.rawMaxTokens ?? context.window, isAutoCompact: false }
+}
+
+export function contextMeter(tokens: number, limit: Pick<Meter, 'window' | 'isAutoCompact'>): Meter {
+  return { ...limit, tokens, percent: limit.window ? (tokens / limit.window) * 100 : 0 }
+}
+
+/** `context` must carry its breakdown, which is where the auto-compact limit is. */
+export function snapshot(context: SessionContextUsage, limits: readonly SessionRateLimit[]): UsageSnapshot {
   const limit = (kind: string): Meter | null => {
     const r = limits.find(l => l.kind === kind)
     return r ? { percent: r.percentUsed, resetsAt: r.resetsAt } : null
   }
+  const last = context.breakdown?.apiUsage
+  const tokens = last ? tokensInUse(last) : context.tokens
   return {
-    context:
-      context.percent === undefined
-        ? null
-        : { percent: context.percent, tokens: context.tokens, window: context.window },
+    context: tokens === undefined ? null : contextMeter(tokens, contextLimit(context)),
     fiveHour: limit('five_hour'),
     weekly: limit('seven_day'),
   }
 }
+
+/** The context figures with the auto-compact limit; `summary` is estimated locally and sends no request. */
+const readContext = async ($: EngineInterface) => (await $.session.usage({ breakdown: 'summary' })).context
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     // Redraw once a minute so the countdowns move on their own.
     $.clock.every(60 * 1000, () => update($, tick, n => n + 1))
-    const u = await $.session.usage()
+    const u = await $.session.usage({ breakdown: 'summary' })
     await update($, usage, () => snapshot(u.context, u.rateLimits))
     return result
   })
 
   on('session.measure', async ($, e, next) => {
-    await update($, usage, () => snapshot(e.context, e.rateLimits))
+    // The event's own context has no breakdown, so no auto-compact limit.
+    const context = await readContext($)
+    await update($, usage, () => snapshot(context, e.rateLimits))
     return next(e)
+  })
+
+  // One turn can make many requests: move the meter after each, not only at the end.
+  on('turn.step', async function* ($, e, next) {
+    const result = yield* next(e)
+    if (e.agentId === undefined && result.usage) {
+      const tokens = tokensInUse(result.usage)
+      const known = (await read($, usage))?.context
+      // The model, and so the limit, can change between turns.
+      const limit = known && e.index > 0 ? known : contextLimit(await readContext($))
+      const context = contextMeter(tokens, { window: limit.window, isAutoCompact: limit.isAutoCompact })
+      await update($, usage, u => ({ fiveHour: null, weekly: null, ...u, context }))
+    }
+    return result
+  })
+
+  // The old count means nothing once compacted; the next reply brings the new one.
+  on('session.compact', async ($, e, next) => {
+    const result = await next(e)
+    if (e.agentId === undefined && e.trigger !== 'precompute' && result.skip === undefined) {
+      await update($, usage, u => u && { ...u, context: null })
+    }
+    return result
   })
 
   on('turn.start', async ($, e, next) => {
@@ -133,7 +180,7 @@ export const register: Register = on => {
     const ctx = u?.context ?? null
     const ctxSub =
       ctx && ctx.tokens !== undefined && ctx.window !== undefined
-        ? `${formatTokens(ctx.tokens)} of ${formatTokens(ctx.window)} tokens`
+        ? `${formatTokens(ctx.tokens)} of ${formatTokens(ctx.window)} ${ctx.isAutoCompact ? 'to auto-compact' : 'tokens'}`
         : ''
 
     return (

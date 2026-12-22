@@ -10,7 +10,7 @@ Claude Code keeps a cache of your conversation so each new message is cheaper to
 
 Above that line it draws three usage meters on one row, each a single line whose background fills up as it is used:
 
-- **Context**: how full the conversation's context window is, e.g. `97k of 1M tokens`
+- **Context**: how close the conversation is to being auto-compacted, e.g. `97k of 367k to auto-compact`. 100% is where Claude Code compacts, which can be far below the model's full window. With auto-compact off, it measures against the whole window
 - **5-hour limit**: your plan's 5-hour usage window, with `resets in 1h 44m`
 - **Weekly limit**: your plan's weekly usage window, with `resets Oct 26`
 
@@ -37,7 +37,7 @@ In the Claude desktop app, where `/plugin` does not run: click **+** next to the
 ## Good to know
 
 - **The cache timer is an estimate.** It counts from when Claude's last reply finished, which is when the cache was last refreshed.
-- **The usage meters come from Claude Code itself**: the same figures the status line and `/context` use, updated after each reply.
+- **The usage meters come from Claude Code itself**: the context meter moves after every model request, the plan meters after each reply. `/context` shows a lower percentage, because it divides by the whole window, the part held back for compacting included.
 - **It assumes the 1-hour cache.** If your account is in usage overage, the cache drops to 5 minutes and the timer will be too generous.
 - **It's harmless.** It reads the clock and Claude Code's own usage figures and draws them: no file access, no network, no commands.
 

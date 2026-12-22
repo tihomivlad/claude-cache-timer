@@ -1,16 +1,18 @@
 /** One usage meter as the band draws it: a percentage and the line beneath it. */
 export type Meter = {
-  /** 0 to 100, as reported by the engine. */
+  /** 0 to 100. */
   percent: number
-  /** For context: tokens used. */
+  /** For context: tokens in use, the last reply included. */
   tokens?: number
-  /** For context: the model's window, in tokens. */
+  /** For context: the tokens that fit, up to auto-compaction when it is on. */
   window?: number
+  /** For context: whether `window` is where auto-compaction runs. */
+  isAutoCompact?: boolean
   /** For rate limits: when the window resets, as an ISO 8601 timestamp. */
   resetsAt?: string
 }
 
-/** The latest figures `session.measure` reported. */
+/** The latest usage figures. */
 export type UsageSnapshot = {
   context: Meter | null
   fiveHour: Meter | null
